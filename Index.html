@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071321"><title>SKY INTELLIGENCE | SKY SHIELD COLOMBIA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#050d18;--panel:#0b1b2c;--panel2:#10263a;--line:#1d3a52;--text:#eaf4fc;--muted:#91a9bb;--cyan:#39c5e8;--green:#46d39a;--amber:#f3b84d;--red:#ff6577;--gold:#d4af37}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#10334d,transparent),var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--line);background:#071321;position:sticky;top:0;z-index:1000}
+.brand{display:flex;gap:11px;align-items:center}.logo{width:40px;height:40px;border:1px solid var(--cyan);border-radius:11px;display:grid;place-items:center;color:var(--cyan);font-weight:900}
+.brand small{display:block;color:var(--gold);font-size:10px;letter-spacing:1.6px}
+.status{font-size:11px;color:var(--amber);border:1px solid var(--line);padding:7px 10px;border-radius:20px;white-space:nowrap}
+main{padding:12px;max-width:1600px;margin:auto}h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:11px;margin-top:3px;line-height:1.5}
+.topline{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.actions{display:flex;gap:7px;flex-wrap:wrap}button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer}
+button.active{border-color:var(--cyan);color:var(--cyan)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--panel);border:1px solid var(--line);padding:11px;border-radius:12px}
+.stat span{color:var(--muted);font-size:10px;text-transform:uppercase}.stat strong{display:block;font-size:24px;margin-top:3px}.stat em{font-style:normal;font-size:10px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:10px}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;min-height:640px}
+#map{height:640px;width:100%;background:#0a1724}.maptag{position:absolute;z-index:500;top:10px;left:10px;background:#071321dd;border:1px solid var(--line);padding:7px 10px;border-radius:8px;font-size:10px}
+.side{display:flex;flex-direction:column;gap:10px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.panel h3{font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:0 0 10px;color:var(--cyan)}
+.layer{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #173047}.layer input{accent-color:var(--cyan);width:16px;height:16px}
+.dot{width:9px;height:9px;border-radius:50%}
+.feed{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto}
+.item{border-left:3px solid var(--cyan);padding:7px 8px;background:#0a1928;border-radius:4px;font-size:12px;cursor:pointer;line-height:1.45}
+.item small{display:block;color:var(--muted);margin-top:3px}.red{border-left-color:var(--red)!important}.amber{border-left-color:var(--amber)!important}.green{border-left-color:var(--green)!important}
+.plane{font-size:18px;color:#7ddcff;text-shadow:0 0 8px #39c5e8;text-align:center}
+.quake{font-size:15px;text-align:center}.attack{font-size:16px;text-align:center}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0d1d2e;color:var(--text)}
+.foot{color:var(--muted);font-size:10px;margin:12px 2px;line-height:1.6}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}#map{height:480px}.mapbox{min-height:480px}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.side{grid-template-columns:1fr}.brand b{font-size:12px}.status{font-size:9px}#map{height:430px}.mapbox{min-height:430px}}
+</style></head><body>
+<header><div class="brand"><div class="logo">SKY</div><div><b>SKY INTELLIGENCE</b><small>SKY SHIELD COLOMBIA</small></div></div>
+<div class="status" id="status">● CONECTANDO…</div></header>
+<main>
+<div class="topline"><div><h1>🇨🇴 Inteligencia aérea y alertas de Colombia</h1>
+<div class="sub">Vuelos ADS-B reales · Terremotos USGS · Noticias de ataques y orden público · Advertencias naturales</div></div>
+<div class="actions"><button id="baseBtn" class="active">Mapa</button><button id="satBtn">Satélite</button>
+<button id="refresh">↻ Actualizar todo</button></div></div>
+
+<section class="stats">
+<div class="stat"><span>Vuelos detectados</span><strong id="flightCount">—</strong><em id="flightNote">Conectando fuentes…</em></div>
+<div class="stat"><span>Terremotos 7 días</span><strong id="quakeCount">—</strong><em id="quakeNote">USGS · Colombia y vecinos</em></div>
+<div class="stat"><span>Alertas naturales</span><strong id="alertCount">—</strong><em>Tormentas / viento / sismos fuertes</em></div>
+<div class="stat"><span>Última actualización</span><strong id="lastUpdate" style="font-size:16px">--:--:--</strong><em>Vuelos cada 60 s</em></div>
+</section>
+
+<div class="layout">
+<section class="mapbox"><div class="maptag">✈️ VUELOS · 🌍 SISMOS · 🚨 ATAQUES (noticias) · ⛈️ CLIMA</div><div id="map"></div></section>
+<aside class="side">
+<section class="panel"><h3>Capas del mapa</h3>
+<label class="layer"><input type="checkbox" id="flights" checked><span class="dot" style="background:#45b9ff"></span>Vuelos reales</label>
+<label class="layer"><input type="checkbox" id="quakes" checked><span class="dot" style="background:#f3b84d"></span>Terremotos</label>
+<label class="layer"><input type="checkbox" id="attacks" checked><span class="dot" style="background:#ff6577"></span>Ataques según noticias</label>
+<label class="layer"><input type="checkbox" id="airports" checked><span class="dot" style="background:#d4af37"></span>Aeropuertos</label>
+<div class="sub">Los ataques se ubican solo si el titular nombra una ciudad conocida. Es ubicación aproximada de la noticia, no confirmación oficial.</div>
+</section>
+
+<section class="panel"><h3>🚨 Ataques y orden público · Colombia</h3>
+<div class="feed" id="attackFeed"><div class="item">Cargando noticias…</div></div>
+<div class="sub">Titulares vía GDELT, se actualiza cada 10 min. Toca para abrir la fuente.</div></section>
+
+<section class="panel"><h3>🌍 Terremotos recientes</h3>
+<div class="feed" id="quakeFeed"><div class="item">Cargando sismos USGS…</div></div>
+<div class="sub">Fuente USGS. Para Colombia, la fuente oficial es el Servicio Geológico Colombiano (SGC).</div></section>
+
+<section class="panel"><h3>⛈️ Advertencias fenómenos naturales</h3>
+<div class="feed" id="natFeed"><div class="item">Revisando clima de ciudades…</div></div>
+<div class="sub">Tormentas, lluvia fuerte y viento en ciudades principales vía Open-Meteo. Alertas oficiales: IDEAM y UNGRD.</div></section>
+
+<section class="panel"><h3>✈️ Vuelos detectados</h3>
+<div class="feed" id="feed"><div class="item">Cargando vuelos…</div></div></section>
+
+<section class="panel"><h3>Fuentes oficiales</h3>
+<div class="item" onclick="window.open('https://www.sgc.gov.co','_blank')">🌍 Servicio Geológico Colombiano<small>Sismos oficiales en Colombia</small></div>
+<div class="item" onclick="window.open('https://www.ideam.gov.co','_blank')" style="margin-top:8px">⛈️ IDEAM<small>Alertas hidrometeorológicas</small></div>
+<div class="item" onclick="window.open('https://portal.gestiondelriesgo.gov.co','_blank')" style="margin-top:8px">🚨 UNGRD<small>Gestión del riesgo de desastres</small></div>
+</section>
+</aside></div>
+<div class="foot">Prototipo informativo. No sustituye fuentes oficiales: Aerocivil, SGC, IDEAM, UNGRD, Policía y Ejército Nacional. Una noticia o señal aislada no confirma un hecho; verificar siempre la fuente original. © SKY INTELLIGENCE</div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([4.6,-74.1],6);
+const streets=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'});
+streets.addTo(map);
+const groups={flights:L.layerGroup().addTo(map),quakes:L.layerGroup().addTo(map),attacks:L.layerGroup().addTo(map),airports:L.layerGroup().addTo(map)};
+function sync(){Object.keys(groups).forEach(k=>{const on=document.getElementById(k).checked;
+ if(on&&!map.hasLayer(groups[k]))groups[k].addTo(map); if(!on&&map.hasLayer(groups[k]))map.removeLayer(groups[k]);});}
+Object.keys(groups).forEach(k=>document.getElementById(k).addEventListener('change',sync));
+document.getElementById('baseBtn').onclick=e=>{map.removeLayer(satellite);streets.addTo(map);e.target.classList.add('active');document.getElementById('satBtn').classList.remove('active');};
+document.getElementById('satBtn').onclick=e=>{map.removeLayer(streets);satellite.addTo(map);e.target.classList.add('active');document.getElementById('baseBtn').classList.remove('active');};
+
+const CITIES=[['Bogotá',4.71,-74.07],['Medellín',6.24,-75.58],['Cali',3.42,-76.52],['Barranquilla',10.96,-74.80],['Cartagena',10.42,-75.55],['Bucaramanga',7.12,-73.13],['Pereira',4.81,-75.69],['Cúcuta',7.89,-72.51],['Ibagué',4.44,-75.24],['Villavicencio',4.14,-73.63],['Santa Marta',11.24,-74.21],['Pasto',1.21,-77.28],['Neiva',2.93,-75.28],['Manizales',5.07,-75.52],['Armenia',4.53,-75.68],['Montería',8.75,-75.88],['Valledupar',10.46,-73.25],['Sincelejo',9.30,-75.40],['Popayán',2.44,-76.61],['Tunja',5.54,-73.36],['Riohacha',11.54,-72.91],['Quibdó',5.69,-76.66],['Florencia',1.61,-75.61],['Yopal',5.34,-72.40],['Arauca',7.09,-70.76],['Mocoa',1.15,-76.65],['Leticia',-4.22,-69.94],['San Andrés',12.55,-81.72],['Tumaco',1.81,-78.76],['Buenaventura',3.89,-77.07],['Apartadó',7.88,-76.63],['Tibú',8.64,-72.74],['Ocaña',8.24,-73.36],['Saravena',6.95,-71.87],['Tame',6.46,-71.73],['Puerto Asís',0.50,-76.50],['Guaviare',2.57,-72.64],['Mitú',1.25,-70.23]];
+const AIRPORTS=[['BOG',4.70,-74.15],['MDE',6.16,-75.42],['CLO',3.54,-76.38],['BAQ',10.89,-74.78],['CTG',10.44,-75.51],['BGA',7.13,-73.18],['PEI',4.81,-75.74],['CUC',7.93,-72.51],['SMR',11.12,-74.23],['IBE',4.42,-75.13],['ADZ',12.58,-81.71],['VVC',4.17,-73.61]];
+AIRPORTS.forEach(a=>L.circleMarker([a[1],a[2]],{radius:4,color:'#d4af37',fillColor:'#d4af37',fillOpacity:1}).bindTooltip('🛬 '+a[0]).addTo(groups.airports));
+
+let flightMarkers={};
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json();}
+async function loadFlights(){
+ const st=document.getElementById('status'); let list=null,src='';
+ // 1) adsb.lol y airplanes.live en varios puntos de Colombia (cobertura amplia)
+ const points=[[4.7,-74.1],[6.2,-75.6],[3.4,-76.5],[10.9,-74.8],[7.1,-73.1]];
+ for(const base of ['https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/250','https://api.airplanes.live/v2/point/{lat}/{lon}/250']){
+  try{
+   const all=new Map();
+   for(const p of points){
+    try{const j=await getJSON(base.replace('{lat}',p[0]).replace('{lon}',p[1]));
+     (j.ac||[]).forEach(a=>{if(a.lat!=null&&a.hex)all.set(a.hex,a);});}catch(e){}
+   }
+   if(all.size){list=[...all.values()].map(a=>({icao:a.hex,name:(a.flight||'').trim()||a.hex.toUpperCase(),
+     country:a.r||a.t||'',lat:a.lat,lon:a.lon,onGround:a.alt_baro==='ground',
+     ft:typeof a.alt_baro==='number'?a.alt_baro:null,kmh:a.gs?Math.round(a.gs*1.852):null,heading:a.track||0}));
+    src=base.includes('adsb.lol')?'ADSB.LOL':'AIRPLANES.LIVE';break;}
+  }catch(e){}
+ }
+ // 2) OpenSky de respaldo
+ if(!list){
+  try{const j=await getJSON('https://opensky-network.org/api/states/all?lamin=-4.5&lomin=-79.5&lamax=13.5&lomax=-66.5');
+   list=(j.states||[]).filter(s=>s[5]!=null).map(s=>({icao:s[0],name:(s[1]||'').trim()||s[0].toUpperCase(),country:s[2],
+    lat:s[6],lon:s[5],onGround:s[8],ft:s[7]?Math.round(s[7]*3.28084):null,kmh:s[9]?Math.round(s[9]*3.6):null,heading:s[10]||0}));
+   src='OPENSKY';}catch(e){}
+ }
+ if(list&&list.length){
+  groups.flights.clearLayers();flightMarkers={};
+  list.forEach(f=>{
+   const icon=L.divIcon({className:'',html:`<div class="plane" style="transform:rotate(${f.heading-45}deg)">✈</div>`,iconSize:[22,22],iconAnchor:[11,11]});
+   const m=L.marker([f.lat,f.lon],{icon}).bindPopup(`<b>✈️ ${f.name}</b><br>${f.country||''}<br>Altitud: ${f.ft?f.ft.toLocaleString()+' ft':'—'}<br>Velocidad: ${f.kmh?f.kmh+' km/h':'—'}<br>${f.onGround?'En tierra':'En el aire'}<br><small>${src}</small>`);
+   m.addTo(groups.flights);flightMarkers[f.name]=m;
+  });
+  document.getElementById('flightCount').textContent=list.length;
+  document.getElementById('flightNote').textContent='En vivo · '+src;
+  document.getElementById('feed').innerHTML=list.slice(0,30).map(f=>
+   `<div class="item" onclick="focusFlight('${f.name}')">✈️ <b>${f.name}</b> ${f.country||''}<small>${f.onGround?'En tierra':(f.ft?f.ft.toLocaleString()+' ft':'')+' · '+(f.kmh?f.kmh+' km/h':'')}</small></div>`).join('');
+  st.textContent='● EN VIVO · '+src;st.style.color='var(--green)';
+ }else{
+  st.textContent='● SIN CONEXIÓN VUELOS · REINTENTANDO';st.style.color='var(--amber)';
+  document.getElementById('flightNote').textContent='Fuentes gratis limitadas, reintenta en 60 s';
+ }
+ document.getElementById('lastUpdate').textContent=new Date().toLocaleTimeString('es-CO');
+ sync();
+}
+function focusFlight(n){const m=flightMarkers[n];if(m){map.setView(m.getLatLng(),9);m.openPopup();}}
+
+async function loadQuakes(){
+ try{
+  const end=new Date(),start=new Date(Date.now()-7*864e5);
+  const u=`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start.toISOString()}&endtime=${end.toISOString()}&minlatitude=-5&maxlatitude=14&minlongitude=-80&maxlongitude=-66&minmagnitude=2.5&orderby=time`;
+  const j=await getJSON(u);const feats=j.features||[];
+  groups.quakes.clearLayers();
+  feats.forEach(f=>{
+   const [lon,lat,depth]=f.geometry.coordinates,m=f.properties.mag;
+   const color=m>=5?'#ff3355':m>=4?'#ff8a00':'#f3b84d';
+   L.circleMarker([lat,lon],{radius:6+m*2,color,fillColor:color,fillOpacity:.55,weight:2})
+    .bindPopup(`<b>🌍 Sismo M${m}</b><br>${f.properties.place}<br>Profundidad: ${Math.round(depth)} km<br>${new Date(f.properties.time).toLocaleString('es-CO')}<br><small>USGS</small>`)
+    .addTo(groups.quakes);
+  });
+  document.getElementById('quakeCount').textContent=feats.length;
+  const strong=feats.filter(f=>f.properties.mag>=4.5).length;
+  document.getElementById('quakeNote').textContent=strong?strong+' de magnitud 4.5+':'Sin sismos fuertes';
+  document.getElementById('quakeFeed').innerHTML=feats.length?feats.slice(0,15).map(f=>{
+   const [lon,lat,depth]=f.geometry.coordinates,m=f.properties.mag;
+   return `<div class="item ${m>=5?'red':m>=4?'amber':''}" onclick="map.setView([${lat},${lon}],8)">🌍 <b>M${m}</b> · ${f.properties.place}<small>${new Date(f.properties.time).toLocaleString('es-CO')} · Prof. ${Math.round(depth)} km</small></div>`;
+  }).join(''):'<div class="item green">Sin sismos M2.5+ en 7 días en la zona.</div>';
+  return strong;
+ }catch(e){document.getElementById('quakeFeed').innerHTML='<div class="item amber">No se pudo cargar USGS. Revisa el SGC oficial abajo.</div>';return 0;}
+}
+
+function cityInTitle(t){const low=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return CITIES.find(c=>low.includes(c[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));}
+async function gdelt(q){
+ const u=`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&maxrecords=25&format=json&sort=datedesc&timespan=2d`;
+ const j=await getJSON(u);return (j.articles||[]).filter(a=>a.title&&a.url);
+}
+async function loadAttacks(){
+ const box=document.getElementById('attackFeed');
+ try{
+  const arts=await gdelt('(ataque OR atentado OR explosion OR hostigamiento OR "carro bomba" OR guerrilla OR disidencias OR ELN OR Clan) sourcecountry:CO');
+  if(!arts.length)throw 0;
+  groups.attacks.clearLayers();let placed=0;
+  box.innerHTML=arts.slice(0,12).map(a=>{
+   const c=cityInTitle(a.title);
+   if(c){placed++;
+    const icon=L.divIcon({className:'',html:'<div class="attack">🚨</div>',iconSize:[22,22],iconAnchor:[11,11]});
+    L.marker([c[1]+(Math.random()-.5)*.15,c[2]+(Math.random()-.5)*.15],{icon})
+     .bindPopup(`<b>🚨 ${c[0]}</b><br>${a.title}<br><small>${a.domain||''} · ubicación aprox. según titular</small>`).addTo(groups.attacks);}
+   return `<div class="item red" onclick="window.open('${a.url.replace(/'/g,'')}','_blank')">🚨 ${a.title}<small>${a.domain||''}${c?' · 📍 '+c[0]:''}</small></div>`;
+  }).join('');
+  sync();
+ }catch(e){
+  box.innerHTML=`<div class="item" onclick="window.open('https://news.google.com/search?q=ataque%20Colombia%20hoy&hl=es-419&gl=CO','_blank')">🚨 Ver noticias de ataques en Colombia<small>Google News · toca para abrir</small></div>`;
+ }
+}
+
+async function loadNatural(){
+ const box=document.getElementById('natFeed');let alerts=[];
+ const checks=CITIES.slice(0,14);
+ for(const c of checks){
+  try{
+   const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&current=temperature_2m,weather_code,wind_gusts_10m,precipitation&timezone=America%2FBogota`);
+   const cur=j.current,code=cur.weather_code;
+   if([95,96,99].includes(code))alerts.push({lvl:'red',t:`⛈️ Tormenta en ${c[0]}`,d:`${Math.round(cur.temperature_2m)}°C · ráfagas ${Math.round(cur.wind_gusts_10m)} km/h`,lat:c[1],lon:c[2]});
+   else if([65,82].includes(code)||cur.wind_gusts_10m>=60)alerts.push({lvl:'amber',t:`🌧️ Lluvia/viento fuerte en ${c[0]}`,d:`Ráfagas ${Math.round(cur.wind_gusts_10m)} km/h`,lat:c[1],lon:c[2]});
+   else if([61,63,80,81].includes(code))alerts.push({lvl:'amber',t:`🌦️ Lluvia en ${c[0]}`,d:`${Math.round(cur.temperature_2m)}°C`,lat:c[1],lon:c[2]});
+  }catch(e){}
+ }
+ box.innerHTML=alerts.length?alerts.map(a=>
+  `<div class="item ${a.lvl}" onclick="map.setView([${a.lat},${a.lon}],8)">${a.t}<small>${a.d} · Open-Meteo ${new Date().toLocaleTimeString('es-CO')}</small></div>`).join('')
+  :'<div class="item green">🟢 Sin tormentas ni lluvia fuerte ahora en las ciudades revisadas.</div>';
+ return alerts.filter(a=>a.lvl==='red').length;
+}
+async function loadAlerts(){const [q,n]=await Promise.all([loadQuakes(),loadNatural()]);
+ document.getElementById('alertCount').textContent=(q||0)+(n||0);}
+function loadAll(){loadFlights();loadAttacks();loadAlerts();}
+document.getElementById('refresh').onclick=loadAll;
+loadAll();
+setInterval(loadFlights,60000);
+setInterval(loadAttacks,600000);
+setInterval(loadAlerts,600000);
+</script></body></html>
